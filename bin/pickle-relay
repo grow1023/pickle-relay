@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""oheasy — Claude Code에서 피클에게 일을 시키고 답을 정리하는 CLI.
+"""pickle-relay — Claude Code에서 피클에게 일을 시키고 답을 정리하는 CLI.
 
-  oheasy status                         로그인·방·원장 상태 (JSON)
-  oheasy login                          카카오 로그인(브라우저가 열림 → 로그인만 누르면 끝)
-  oheasy login-phone <010번호>          문자 로그인 시작(카카오 가입 계정이면 안내)
-  oheasy login-code <인증번호>          문자 로그인 마무리
-  oheasy ask "<명령>" [--wait 초]       보내고 답을 기다려 JSON으로(기본 600초, 진행 중이면 최대 3600초까지 연장)
-  oheasy send "<명령>" [--from 출처]    보내기만
-  oheasy wait [초]                      마지막 명령 이후 답을 기다림(진행 중이면 10분씩 자동 연장, 최대 60분)
-  oheasy ack-late                       늦은 답 알림을 처리했다고 표시(mod용)
-  oheasy answer <번호|텍스트>           승인·선택 카드에 답(번호는 선택지 번호)
-  oheasy view | poll                    원장 보기 / 새 메시지 받고 보기 (mod 패널용)
-  oheasy logout                         세션 폐기
+  pickle-relay status                         로그인·방·원장 상태 (JSON)
+  pickle-relay login                          카카오 로그인(브라우저가 열림 → 로그인만 누르면 끝)
+  pickle-relay login-phone <010번호>          문자 로그인 시작(카카오 가입 계정이면 안내)
+  pickle-relay login-code <인증번호>          문자 로그인 마무리
+  pickle-relay ask "<명령>" [--wait 초]       보내고 답을 기다려 JSON으로(기본 600초, 진행 중이면 최대 3600초까지 연장)
+  pickle-relay send "<명령>" [--from 출처]    보내기만
+  pickle-relay wait [초]                      마지막 명령 이후 답을 기다림(진행 중이면 10분씩 자동 연장, 최대 60분)
+  pickle-relay ack-late                       늦은 답 알림을 처리했다고 표시(mod용)
+  pickle-relay answer <번호|텍스트>           승인·선택 카드에 답(번호는 선택지 번호)
+  pickle-relay view | poll                    원장 보기 / 새 메시지 받고 보기 (mod 패널용)
+  pickle-relay logout                         세션 폐기
 
-모든 출력은 한 줄 JSON. 상태 파일: ~/.oheasy/ (session.json·ledger.jsonl·cursor.json, 0600).
+모든 출력은 한 줄 JSON. 상태 파일: ~/.pickle-relay/ (session.json·ledger.jsonl·cursor.json, 0600).
 """
 import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import oheasy_core as C  # noqa: E402
+import relay_core as C  # noqa: E402
 import pickle_api as P  # noqa: E402
 
 
@@ -45,7 +45,7 @@ def status():
     open_cards = [e for e in C.snapshot()["entries"] if e.get("kind") == "card" and e.get("state") in (None, "pending")]
     out({"logged_in": ok, "room": cur.get("room"), "cursor_seq": cur.get("seq"), "ledger_entries": len(entries),
          "open_cards": len(open_cards), "home": P.HOME,
-         "next": None if ok else "oheasy login 을 실행하세요(브라우저에서 카카오 로그인)."})
+         "next": None if ok else "pickle-relay login 을 실행하세요(브라우저에서 카카오 로그인)."})
 
 
 def login():

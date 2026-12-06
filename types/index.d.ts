@@ -15,6 +15,6 @@ export type Feed = { entries: Entry[]; error: string | null; updatedAt: number; 
 
 declare module 'claude-code' {
   interface PluginState {
-    oheasy: { feed: Shaped<Feed>; draft: Shaped<string>; active: Shaped<boolean>; paneCols: Shaped<number>; top: Shaped<number> }
+    'pickle-relay': { feed: Shaped<Feed>; draft: Shaped<string>; active: Shaped<boolean>; paneCols: Shaped<number>; top: Shaped<number> }
   }
 }

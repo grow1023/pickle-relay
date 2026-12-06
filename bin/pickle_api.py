@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""oheasy 피클 API 클라이언트: Pickle 백엔드 직접 호출 (stdlib only).
+"""pickle-relay 피클 API 클라이언트: Pickle 백엔드 직접 호출 (stdlib only).
 
 프로토콜 출처: junhoyeo/openpickle(MIT) 클라이언트 프로필·경로, piratetalk/pickle-cli 문서의 사실.
-세션은 ~/.oheasy/session.json (0600). 전화번호·인증번호는 저장하지 않는다.
+세션은 ~/.pickle-relay/session.json (0600). 전화번호·인증번호는 저장하지 않는다.
 
   pickle_api.py login            # 전화번호·SMS 코드 입력(대화형)
   pickle_api.py phone-start +8210…  # 비대화형: SMS 요청 (pending_id 저장)
@@ -17,7 +17,7 @@ import base64, getpass, hashlib, json, os, secrets, ssl, subprocess, sys, time, 
 CTX = ssl.create_default_context(cafile='/etc/ssl/cert.pem')
 
 BASE = "https://character-api-prod.picklemem.com"
-HOME = os.path.expanduser("~/.oheasy")
+HOME = os.path.expanduser("~/.pickle-relay")
 SESS = os.path.join(HOME, "session.json")
 LOG = os.path.join(HOME, "probe_a.log")
 PENDING = os.path.join(HOME, "pending.json")
@@ -27,10 +27,10 @@ KAKAO_KEY = "41aae57a320049f89503212f8452b399"
 KAKAO_REDIRECT = f"kakao{KAKAO_KEY}://oauth"
 KAKAO_KA = ("sdk/2.24.4 sdk_type/swift os/ios-18.1 lang/ko-KR res/1179x2556 device/iPhone "
             "origin/com.pickle.client appPkg/com.pickle.client")
-HANDLER_APP = os.path.expanduser("~/Applications/OheasyKakaoLogin.app")
+HANDLER_APP = os.path.expanduser("~/Applications/PickleRelayKakaoLogin.app")
 PROFILE = {  # openpickle IOS_PROFILE (MIT). 빌드는 resolver 값으로 덮어쓸 수 있다.
-    "version": os.environ.get("OHEASY_APP_VERSION", "1.1.19"),
-    "build": os.environ.get("OHEASY_APP_BUILD", "202611071128"),
+    "version": os.environ.get("PICKLE_RELAY_APP_VERSION", "1.1.19"),
+    "build": os.environ.get("PICKLE_RELAY_APP_BUILD", "202611071128"),
 }
 LAUNCH = str(uuid.uuid4())
 
@@ -172,11 +172,11 @@ def ensure_handler():
                   'end open location\n')
         subprocess.run(["osacompile", "-o", HANDLER_APP, "-e", script], check=True)
         plist = os.path.join(HANDLER_APP, "Contents", "Info.plist")
-        for args in (["-c", "Add :CFBundleIdentifier string com.oheasy.kakaologin"],
+        for args in (["-c", "Add :CFBundleIdentifier string com.picklerelay.kakaologin"],
                      ["-c", "Add :LSBackgroundOnly bool true"],
                      ["-c", "Add :CFBundleURLTypes array"],
                      ["-c", "Add :CFBundleURLTypes:0 dict"],
-                     ["-c", "Add :CFBundleURLTypes:0:CFBundleURLName string oheasy-kakao"],
+                     ["-c", "Add :CFBundleURLTypes:0:CFBundleURLName string pickle-relay-kakao"],
                      ["-c", "Add :CFBundleURLTypes:0:CFBundleURLSchemes array"],
                      ["-c", f"Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string kakao{KAKAO_KEY}"]):
             subprocess.run(["/usr/libexec/PlistBuddy", *args, plist], capture_output=True)
@@ -220,7 +220,7 @@ def cmd_kakao_start():
     print("카카오 로그인 주소:", url)
     if "--no-open" not in sys.argv:
         subprocess.run(["open", url])
-    print("브라우저에서 로그인을 마치고 'OheasyKakaoLogin 열기'를 허용하면 kakao-finish가 이어받습니다.")
+    print("브라우저에서 로그인을 마치고 'PickleRelayKakaoLogin 열기'를 허용하면 kakao-finish가 이어받습니다.")
 
 
 def restore_handler():
@@ -295,7 +295,7 @@ def cmd_sync():
 
 
 def room_id(rooms):
-    rid = os.environ.get("OHEASY_ROOM")
+    rid = os.environ.get("PICKLE_RELAY_ROOM")
     if rid:
         return rid
     r = rooms[0]

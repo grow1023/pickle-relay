@@ -11,11 +11,11 @@ const entries = Array.from({ length: 12 }, (_, i) => ({
 
 function pane(offset: number, bodyRows: number) {
   return {
-    plugin: 'oheasy',
+    plugin: 'pickle-relay',
     component: 'Pane',
-    requestId: 'oheasy',
+    requestId: 'pickle-relay',
     surface: 'terminal',
-    props: { title: 'oheasy', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset, bodyRows }, view: {} },
+    props: { title: 'pickle-relay', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset, bodyRows }, view: {} },
   } as const
 }
 
@@ -39,13 +39,13 @@ async function boot($: any, on: any, activate = true) {
   on('process.run', () => ({ value: { exitCode: 0, stdout: JSON.stringify({ entries, at: 1796000000 }), stderr: '' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  if (activate) await $.tool.call({ tool: 'Skill', skill: 'oheasy:oheasy' })
+  if (activate) await $.tool.call({ tool: 'Skill', skill: 'pickle-relay:pickle-relay' })
 }
 
-test('세션 시작만으로는 패널이 열리지 않고, 오이지 스킬을 부르면 열린다', async ($, on) => {
+test('세션 시작만으로는 패널이 열리지 않고, 피클 릴레이 스킬을 부르면 열린다', async ($, on) => {
   await boot($, on, false)
   expect(opened).toBe(0)
-  await $.tool.call({ tool: 'Skill', skill: 'oheasy:oheasy' })
+  await $.tool.call({ tool: 'Skill', skill: 'pickle-relay:pickle-relay' })
   expect(opened).toBe(1)
 })
 
@@ -119,7 +119,7 @@ test('기다림이 끝난 뒤 도착한 피클 답은 폴링에서 Claude 턴을
   })
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'Skill', skill: 'oheasy:oheasy' })
+  await $.tool.call({ tool: 'Skill', skill: 'pickle-relay:pickle-relay' })
   expect(submits.length).toBe(0) // 도구 호출 중에는 열지 않는다
   await clock.advance(4100)
   await clock.advance(4100)

@@ -1,13 +1,21 @@
 {
-  "name": "oheasy",
-  "version": "0.3.7",
-  "description": "Use your Pickle AI assistant from Claude Code: Claude interviews you for the missing details, sends the task to Pickle, and keeps the conversation in a messenger-style side pane.",
-  "author": { "name": "fivetaku", "url": "https://github.com/fivetaku" },
-  "homepage": "https://github.com/fivetaku/oheasy",
-  "repository": "https://github.com/fivetaku/oheasy",
+  "name": "pickle-relay",
+  "version": "0.4.0",
+  "description": "Use your Pickle AI assistant from Claude Code. A fork of fivetaku/oheasy with fixed wait and card state, JSON-only output, private state files, and a human gate on approval cards.",
+  "author": {
+    "name": "grow1023",
+    "url": "https://github.com/grow1023"
+  },
   "license": "MIT",
-  "keywords": ["pickle", "피클", "assistant", "agent", "mod", "pane", "oheasy"],
+  "keywords": [
+    "pickle",
+    "피클",
+    "assistant",
+    "agent",
+    "mod",
+    "pane",
+    "pickle-relay"
+  ],
   "skills": "./skills",
-  "types": "./types/index.d.ts",
-  "dependencies": ["gptaku-core"]
+  "types": "./types/index.d.ts"
 }

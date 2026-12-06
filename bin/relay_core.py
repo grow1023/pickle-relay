@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""oheasy CLI — 피클 대화의 '보낸 명령 ↔ 받은 답변' 원장. mod 패널과 Claude Code가 같이 쓴다.
+"""pickle-relay CLI — 피클 대화의 '보낸 명령 ↔ 받은 답변' 원장. mod 패널과 Claude Code가 같이 쓴다.
 
-  oheasy_cli.py poll                 새 메시지를 받아 원장에 붙이고, 최근 원장을 JSON으로 출력
-  oheasy_cli.py view                 받기 없이 최근 원장만 출력
-  oheasy_cli.py send <텍스트> [--from claude|pane]   피클에 명령 보내기
-  oheasy_cli.py wait [초]            마지막 명령 이후 피클 답이 멈출 때까지 기다려 그 답들을 출력
+  relay_core.py poll                 새 메시지를 받아 원장에 붙이고, 최근 원장을 JSON으로 출력
+  relay_core.py view                 받기 없이 최근 원장만 출력
+  relay_core.py send <텍스트> [--from claude|pane]   피클에 명령 보내기
+  relay_core.py wait [초]            마지막 명령 이후 피클 답이 멈출 때까지 기다려 그 답들을 출력
 
-원장: ~/.oheasy/ledger.jsonl, 커서: ~/.oheasy/cursor.json. oheasy가 처음 받은 시점 이후 메시지만 담는다(전체 채팅 미러링 아님).
+원장: ~/.pickle-relay/ledger.jsonl, 커서: ~/.pickle-relay/cursor.json. pickle-relay가 처음 받은 시점 이후 메시지만 담는다(전체 채팅 미러링 아님).
 """
 import fcntl, html, json, os, re, sys, time, uuid
 from contextlib import contextmanager
@@ -145,7 +145,7 @@ def _poll():
             continue  # 이미 기록한 메시지
         e = normalize(m)
         if e["kind"] == "sent" and e["text"] in pending_sent:
-            continue  # oheasy가 보낸 명령의 에코 — 원장에 이미 있음
+            continue  # pickle-relay가 보낸 명령의 에코 — 원장에 이미 있음
         if e["kind"] == "sent":
             e["source"] = "app"
         if e["kind"] in ("reply", "progress", "card") and not e.get("text") and not e.get("options"):
@@ -253,7 +253,7 @@ def wait(timeout=SLICE, quiet=20):
             if time.time() - last_tick >= 60:
                 last_tick = time.time()
                 state = "작업 중" if working else "답 정리 대기"
-                print(f"oheasy: {int(elapsed // 60)}분 경과, 피클 {state} (최대 {limit // 60}분)", file=sys.stderr, flush=True)
+                print(f"pickle-relay: {int(elapsed // 60)}분 경과, 피클 {state} (최대 {limit // 60}분)", file=sys.stderr, flush=True)
             time.sleep(3)
     finally:
         _clear(WAITING)
@@ -263,7 +263,7 @@ def wait(timeout=SLICE, quiet=20):
     # 답 없이 끝났다 — 이 명령을 늦은 답 알림 대상으로 남긴다(mod가 답이 오면 Claude 턴을 연다)
     write_json(PENDING_CMD, {"after": base if last_sent < 0 else last_sent, "at": time.time(), "count": len(cur)})
     hint = ("피클이 아직 작업 중이다. 같은 명령을 다시 보내지 말 것. 답이 오면 패널이 Claude 대화에 알려 이어서 정리하게 된다."
-            if got and still_working(got) else "답이 없다. 패널에서 이어 보거나 나중에 `oheasy wait`로 받는다.")
+            if got and still_working(got) else "답이 없다. 패널에서 이어 보거나 나중에 `pickle-relay wait`로 받는다.")
     return {"status": "working" if got and still_working(got) else "timeout", "replies": got, "hint": hint}
 
 
