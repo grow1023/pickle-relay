@@ -35,9 +35,19 @@ PROFILE = {  # openpickle IOS_PROFILE (MIT). 빌드는 resolver 값으로 덮어
 LAUNCH = str(uuid.uuid4())
 
 
+def ensure_home():
+    """State holds a rotating session token: the folder is 0700 whatever the umask is."""
+    os.makedirs(HOME, mode=0o700, exist_ok=True)
+    os.chmod(HOME, 0o700)
+
+
+def private_open(path, flags=os.O_WRONLY | os.O_CREAT | os.O_APPEND):
+    ensure_home()
+    return os.fdopen(os.open(path, flags, 0o600), "r+" if flags & os.O_RDWR else "a")
+
+
 def log(event, **kw):
-    os.makedirs(HOME, exist_ok=True)
-    with open(LOG, "a") as f:
+    with private_open(LOG) as f:
         f.write(json.dumps({"t": time.strftime("%FT%T"), "event": event, **kw}, ensure_ascii=False) + "\n")
 
 
@@ -77,6 +87,9 @@ def call(method, path, body=None, auth=None, extra=None):
             status = r.status
     except urllib.error.HTTPError as e:
         raw, status = e.read().decode(errors="replace"), e.code
+    except (urllib.error.URLError, OSError) as e:  # no network, DNS, refused, timeout
+        log("http", method=method, path=path.split("?")[0], status=0, body=str(e)[:200])
+        return 0, {"error": "network", "detail": str(e)[:200]}
     log("http", method=method, path=path.split("?")[0], status=status, body=raw[:300] if status >= 400 else None)
     try:
         return status, json.loads(raw)
@@ -89,7 +102,7 @@ def load():
 
 
 def save(s):
-    os.makedirs(HOME, exist_ok=True)
+    ensure_home()
     tmp = SESS + ".tmp"
     with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         json.dump(s, f)
@@ -113,7 +126,7 @@ def jwt():
 
 
 def write_private(path, obj):
-    os.makedirs(HOME, exist_ok=True)
+    ensure_home()
     tmp = path + ".tmp"
     with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         json.dump(obj, f)

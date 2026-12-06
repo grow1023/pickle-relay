@@ -15,6 +15,7 @@
 
 모든 출력은 한 줄 JSON. 상태 파일: ~/.pickle-relay/ (session.json·ledger.jsonl·cursor.json, 0600).
 """
+import contextlib
 import json
 import os
 import sys
@@ -40,23 +41,23 @@ def logged_in():
 
 def status():
     ok = logged_in()
-    entries = C.ledger(400)
+    entries = C.ledger()
     cur = C.read_json(C.CURSOR, {})
-    open_cards = [e for e in C.snapshot()["entries"] if e.get("kind") == "card" and e.get("state") in (None, "pending")]
+    open_cards = C.open_cards()
     out({"logged_in": ok, "room": cur.get("room"), "cursor_seq": cur.get("seq"), "ledger_entries": len(entries),
          "open_cards": len(open_cards), "home": P.HOME,
          "next": None if ok else "pickle-relay login 을 실행하세요(브라우저에서 카카오 로그인)."})
 
 
-def login():
+def login_quiet():
     if logged_in():
-        return out({"logged_in": True, "already": True})
+        return {"logged_in": True, "already": True}
     P.cmd_kakao_start()
     try:
         P.cmd_kakao_finish(None, 240)
     except SystemExit as e:
-        return out({"logged_in": False, "error": str(e)})
-    out({"logged_in": logged_in()})
+        return {"logged_in": False, "error": str(e)}
+    return {"logged_in": logged_in()}
 
 
 def flag(args, name, default=None):
@@ -67,17 +68,57 @@ def flag(args, name, default=None):
     return args, default
 
 
+APPROVAL = {"card"}  # payment, outgoing mail, phone call, account change (SKILL.md section 4)
+
+
+def human_confirms(card):
+    """An approval card needs the person, not the agent. Ask on the controlling terminal with a fresh code.
+
+    An agent shell has no controlling terminal, so it cannot pass. A pipe on stdin cannot pass either.
+    """
+    import secrets
+    try:
+        tty = open("/dev/tty", "r+")
+    except OSError:
+        return False
+    with tty:
+        code = "%04d" % secrets.randbelow(10000)
+        tty.write("\n[pickle-relay] 피클이 승인을 기다립니다:\n  %s\n승인하려면 %s 을(를) 입력하세요: " % (card.get("text", ""), code))
+        tty.flush()
+        return tty.readline().strip() == code
+
+
+def gate(source):
+    """Refuse to relay text from the agent while an approval card is open, unless the person confirms."""
+    pending = [e for e in C.open_cards() if e.get("card_kind") in APPROVAL]
+    if not pending or source == "pane" or human_confirms(pending[-1]):
+        return None
+    return {"error": "needs_human", "card": pending[-1].get("text"),
+            "next": "피클 앱에서 승인하거나, 사용자가 터미널에서 직접 pickle-relay answer 를 실행해야 합니다."}
+
+
 def main(a):
     cmd = a[0] if a else "help"
     rest = a[1:]
     if cmd == "status":
         return status()
+    # Login helpers print guidance for people. It goes to stderr so stdout stays one JSON line.
     if cmd == "login":
-        return login()
+        with contextlib.redirect_stdout(sys.stderr):
+            ok = login_quiet()
+        return out(ok)
     if cmd == "login-phone":
-        return out({"sent": bool(P.phone_start(rest[0]))}) if rest else out({"error": "번호가 필요합니다"})
+        if not rest:
+            return out({"error": "번호가 필요합니다"})
+        with contextlib.redirect_stdout(sys.stderr):
+            sent = bool(P.phone_start(rest[0]))
+        return out({"sent": sent})
     if cmd == "login-code":
-        return out({"logged_in": bool(P.phone_finish(rest[0]))}) if rest else out({"error": "인증번호가 필요합니다"})
+        if not rest:
+            return out({"error": "인증번호가 필요합니다"})
+        with contextlib.redirect_stdout(sys.stderr):
+            ok = bool(P.phone_finish(rest[0]))
+        return out({"logged_in": ok})
     if cmd == "logout":
         try:
             s = P.load()
@@ -94,6 +135,9 @@ def main(a):
         text = " ".join(rest).strip()
         if not text:
             return out({"error": "보낼 내용이 없습니다"})
+        blocked = gate(src)
+        if blocked:
+            return out(blocked)
         r = C.send(text, src)
         if cmd == "ask" and r.get("sent"):
             r.update(C.wait(int(wait_s)))
@@ -103,7 +147,7 @@ def main(a):
     if cmd == "answer":
         if not rest:
             return out({"error": "번호나 답할 텍스트가 필요합니다"})
-        return out(C.send(" ".join(rest), "claude"))
+        return out(gate("claude") or C.send(" ".join(rest), "claude"))
     if cmd == "poll":
         r = C.poll()
         return out(C.snapshot(r))
@@ -115,5 +159,24 @@ def main(a):
     print(__doc__)
 
 
+def run(a):
+    """Every exit prints one JSON line on stdout: the caller is an agent that parses it."""
+    os.umask(0o077)
+    try:
+        main(a)
+    except SystemExit as e:
+        if isinstance(e.code, str):  # sys.exit("message") from pickle_api and relay_core
+            try:
+                msg = json.loads(e.code)
+            except ValueError:
+                msg = {"error": e.code}
+            out(msg if isinstance(msg, dict) else {"error": e.code})
+            sys.exit(1)
+        raise
+    except Exception as e:  # noqa: BLE001 - the caller needs JSON, the log keeps the detail
+        out({"error": type(e).__name__, "detail": str(e)[:300]})
+        sys.exit(1)
+
+
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    run(sys.argv[1:])

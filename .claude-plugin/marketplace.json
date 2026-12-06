@@ -1,0 +1,13 @@
+{
+  "name": "pickle-relay",
+  "owner": {
+    "name": "grow1023"
+  },
+  "plugins": [
+    {
+      "name": "pickle-relay",
+      "source": "./",
+      "description": "Pickle from Claude Code. A fork of fivetaku/oheasy with fixes and an approval gate."
+    }
+  ]
+}

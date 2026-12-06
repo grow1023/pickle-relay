@@ -55,7 +55,7 @@ CLI: `"${CLAUDE_PLUGIN_ROOT}/bin/pickle-relay"` — 이하 `PICKLE_RELAY`. 셸 �
 | 카드 | Claude가 할 일 |
 |---|---|
 | choice (선택지) | 선택지와 피클의 추천을 AskUserQuestion으로 묻고, 고른 번호를 `PICKLE_RELAY answer <번호>`. 사용자가 미리 "알아서 골라"라고 한 저위험 선택만 Claude가 고른다. |
-| card (결제·발송·전화·계정 변경 승인) | Claude가 대신 승인하지 않는다. 금액·상대·문구를 보여 주고, 피클 앱에서 승인하거나 "승인해"라고 말해 달라고 한다. 사용자가 명시하면 `PICKLE_RELAY answer 승인`. |
+| card (결제·발송·전화·계정 변경 승인) | Claude가 대신 승인하지 않는다. 금액·상대·문구를 보여 주고, 피클 앱에서 승인하거나 "승인해"라고 말해 달라고 한다. CLI는 승인 카드가 열려 있으면 Claude의 `answer`·`send`·`ask`를 `needs_human`으로 거절한다. 거절되면 다시 시도하지 말고, 피클 앱에서 승인하거나 패널 입력창에 직접 답해 달라고 안내한다. |
 | otp (인증번호) | 문자로 받은 번호를 사용자에게 받아 `PICKLE_RELAY answer <번호>`. 다른 곳에 남기지 않는다. |
 | login (사이트 로그인) | 비밀번호를 채팅으로 받지 않는다. 피클 앱의 로그인 카드(금고)에 직접 입력해 달라고 안내한다. |
 | browser (넘겨받기) | 피클 앱에서 브라우저를 직접 조작해야 한다고 안내하고, 끝나면 `PICKLE_RELAY wait`. |

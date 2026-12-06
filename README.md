@@ -1,148 +1,48 @@
-English | [한국어](README.ko.md) | [中文](README.zh.md) | [日本語](README.ja.md) | [Español](README.es.md)
-
 # pickle-relay (피클 릴레이)
 
-<p align="center">
-  <img src="assets/pickle-relay-hero-01.png" alt="pickle-relay" width="320">
-</p>
+Claude Code에서 피클(Pickle)에게 일을 맡기고 답을 받아 오는 플러그인입니다. [fivetaku/oheasy](https://github.com/fivetaku/oheasy)(MIT) 0.3.7을 그대로 가져와서, 실제로 재현한 결함 4건을 고치고 승인 카드에 사람 확인 단계를 넣은 판입니다.
 
-> **Hand tasks to Pickle by just talking in Claude Code. pickle-relay asks about whatever you left out.**
+사용 방법은 oheasy와 같습니다. "피클한테 토요일 저녁 2명 예약 알아봐 줘"라고 말하면 Claude가 빠진 조건을 묻고, 피클이 한 번에 알아듣는 명령문으로 바꿔 보냅니다. 피클의 답과 진행 상황, 확인 요청은 옆 패널에 메신저처럼 쌓입니다.
 
-`피클 릴레이` (oh-ee-jee) is a Korean pickled cucumber, and the name is also a pun on "oh, easy". [Pickle](https://pickle.com) is a personal AI assistant that books reservations, gets purchase quotes, makes phone calls on your behalf, and sorts your email. But to delegate well, you normally have to open the app, type out every condition, wait for a reply, and check back. pickle-relay brings that whole loop into Claude Code. Say "ask Pickle to look into dinner reservations tomorrow" and Claude briefly asks for the missing conditions (party size, neighborhood, budget, whether to check with you before paying), then rewrites it as an instruction Pickle understands in one pass. Pickle's replies, progress, and confirmation requests pile up in a side panel like a messenger.
+## oheasy와 다른 점
 
-[Quick Start](#quick-start) • [Why pickle-relay](#why-pickle-relay) • [How It Works](#how-it-works) • [Features](#features) • [Commands](#commands) • [Good to Know](#good-to-know) • [Requirements](#requirements)
+| 문제 (oheasy 0.3.7) | pickle-relay |
+|---|---|
+| 기록이 400줄을 넘으면, 피클 답이 왔는데도 `wait`가 시간 초과를 돌려줍니다. 늦은 답 알림도 같은 이유로 빠집니다. | 기록 파일 전체를 기준으로 위치를 셉니다. |
+| 사용자가 앱에서 답한 카드를 계속 "입력 필요"로 판정합니다. 서버가 알려 준 카드 상태를 상태 판정에 쓰지 않았습니다. | 서버의 카드 상태를 `wait`, `status`, 늦은 답 판정에 모두 반영합니다. |
+| 네트워크 오류나 세션 만료 때 오류 추적이 출력되고 JSON 한 줄이 나오지 않습니다. | 어떤 실패에서도 표준 출력에 JSON 한 줄을 냅니다. 로그인 안내 문구는 표준 오류로 보냅니다. |
+| 상태 폴더가 0755이고, 잠금 파일과 통신 기록이 0644입니다. 같은 컴퓨터의 다른 사용자가 읽을 수 있습니다. | 폴더는 0700, 파일은 모두 0600입니다. |
+| 결제, 발송, 전화 승인을 Claude가 하지 않는다는 규칙이 문서에만 있습니다. | 승인 카드가 열려 있으면 Claude가 보내는 `answer`, `send`, `ask`를 막고 `needs_human`을 돌려줍니다. 사람이 패널에서 보내거나, 터미널에서 일회용 확인 번호를 입력해야 통과합니다. |
 
----
-
-## Quick Start
-
-### 1. Add the marketplace
-
-```
-/plugin marketplace add https://github.com/fivetaku/gptaku_plugins.git
-```
-
-### 2. Install
+각 항목은 `tests/test_relay.py`의 시험이 확인합니다. 이 시험은 루프백 주소의 가짜 서버만 쓰고, 실제 피클 서버에는 접속하지 않습니다. oheasy 0.3.7 코드에 같은 시험을 돌리면 8개 중 7개가 실패하고, 이 저장소의 코드에서는 8개가 모두 통과합니다.
 
 ```
+python3 -I tests/test_relay.py
+```
+
+상태 폴더는 `~/.pickle-relay/`입니다. oheasy와 같은 폴더를 쓰면 회전형 세션 토큰이 두 프로그램 사이에서 끊기므로 이름을 나눴습니다. oheasy를 함께 설치했다면 로그인은 따로 한 번 더 해야 합니다.
+
+## 설치
+
+```
+/plugin marketplace add grow1023/pickle-relay
 /plugin install pickle-relay
 ```
 
-### 3. Restart Claude Code
+설치한 뒤 Claude Code를 다시 시작하고 `/pickle-relay login`을 실행합니다. 카카오 계정이면 브라우저에서 로그인만 누르면 됩니다.
 
-(New commands and the panel only register after a restart.)
+## 꼭 알아 둘 점
 
-### 4. Log in
+이 도구는 비공식 도구입니다. 피클에는 공개 API가 없어서, 피클 앱이 쓰는 비공개 서버를 직접 호출합니다. 피클 이용약관(2026-12-08 시행)은 앱이 아닌 방법으로 접속하는 것을 금지하고, 위반하면 계정을 제한할 수 있다고 적고 있습니다. 본인 계정으로, 그 위험을 이해한 상태에서만 쓰십시오. 자세한 내용은 [DISCLAIMER.md](DISCLAIMER.md)에 있습니다.
 
-```
-/pickle-relay login
-```
+`--from pane` 표시는 인증이 아닙니다. 승인 확인 단계는 Claude가 실수로 승인을 전달하는 일을 막지만, 의도적으로 우회하는 프로그램까지 막지는 못합니다.
 
-When the Kakao login opens in your browser, sign in and allow "Open PickleRelayKakaoLogin". That's it; there is nothing to type in the terminal. If your account was created with a phone number, Claude will ask for the number and the verification code.
+## 요구 사항
 
-### 5. Delegate
+- 패널(mod)을 지원하는 Claude Code
+- macOS, Python 3.9 이상 (카카오 로그인에는 pyobjc)
+- 피클 계정
 
-```
-/pickle-relay ask it to sort this week's unread emails that need a reply
-```
+## 라이선스
 
-You can also just say it:
-
-- "Ask Pickle to find a table for 2 in Seongsu on Saturday at 7 pm"
-- "Use Pickle to call the dentist and ask if next Tuesday afternoon is available"
-- "Ask Pickle to brief me on the weather and my schedule every morning at 9"
-- "Did Pickle reply?"
-
----
-
-## Why pickle-relay
-
-**It fills in what your request left out.** "Book dinner" works with a person, but Pickle either asks back or goes off in the wrong direction when headcount, time, area, budget, or payment preference is missing. pickle-relay quietly fills in whatever the conversation already tells it, and asks only about the things that change the outcome, all in one go. If you were already specific, it skips the questions and sends right away.
-
-**Claude knows what Pickle can do.** Web booking and purchasing, phone calls on your behalf, scheduled tasks, email, calendar, Slack, Notion, and file analysis are organized into 17 capability cards. If Pickle can't do something, you hear about it before anything is sent.
-
-**Everything exchanged is visible at a glance.** Your instructions appear as bubbles on the right and Pickle's replies on the left, in time order. A progress line shows up when Pickle runs sub-tasks, and a button card when a choice is needed. It doesn't copy your whole conversation; it keeps only what went through pickle-relay.
-
-**People's work goes back to people.** Claude never handles payment, sending, call approvals, site logins, or verification codes for you. It sums up what needs your check and asks.
-
----
-
-## How It Works
-
-```
-"Ask Pickle to ~"
-  → Match against capability cards; stop here if Pickle can't do it
-  → Fill missing conditions: infer from context → ask only the rest, one AskUserQuestion
-  → Write the instruction: [pickle-relay] prefix, target, when, conditions, limits, report format
-  → Send to Pickle (wait for the reply in the background)
-  → Summarize the reply / hand confirmation cards over to you
-          │
-          ▼
-  ~/.pickle-relay/ledger.jsonl ──► messenger panel (opens when you call pickle-relay, refreshes every 4 s)
-```
-
-Pickle has no public API, so pickle-relay calls the same servers the Pickle app uses. The login is a separate session from the phone app, so your phone app keeps working as before. The communication details are written up in [protocol.md](skills/pickle-relay/references/protocol.md).
-
----
-
-## Features
-
-| Feature | Description |
-|---------|-------------|
-| Interview, then send | Asks only about missing conditions as choices, then builds an instruction Pickle gets in one pass |
-| Pickle capability cards | What it can do, how to ask, what people must do, and its limits, in 17 cards |
-| Use-case library | Real cases across side gigs, shopping, travel, calls, work, daily life, family and monitoring, with ready-made instructions and pitfalls. Ask "what can Pickle do for me?" and get suggestions for your situation |
-| Messenger panel | Opens by itself when you call pickle-relay — your instructions and Pickle's replies as bubbles, with scrollbar and auto-scroll |
-| Send from anywhere | Talk to Claude, or type in the panel input (`send ⏎`) |
-| Confirmation cards | Choices are asked and answered; payment, login, and verification codes go to you |
-| Login without a terminal | Kakao needs only browser clicks; phone-number accounts need only the number and code |
-
----
-
-## Commands
-
-| Command | Description |
-|---------|-------------|
-| `/pickle-relay <task to delegate>` | Interview → send to Pickle → summarize the reply |
-| `/pickle-relay login` | Log in to Pickle |
-| `/pickle-relay status` | Login status and pending confirmation cards |
-
-### Natural-language triggers
-
-- "Ask Pickle to ~", "have Pickle call ~", "use Pickle to book ~", "use Pickle to look up ~"
-- "Did Pickle reply?", "log in to Pickle", "pickle-relay"
-- Korean works too: "피클한테 ~ 시켜", "피클 답 왔어?"
-
----
-
-## Good to Know
-
-**This is an unofficial tool.** Pickle's Terms of Service prohibit accessing the service by any means other than the company's own app. Using pickle-relay may get your account restricted. Use it with your own account and only if you accept that risk. Details are in [DISCLAIMER.md](DISCLAIMER.md).
-
-**It uses your Pickle usage limit.** Instructions sent through pickle-relay and Pickle's replies count toward the same daily limit as in the app (in Korea it resets every day at 4 a.m.). Claude checks the record first so the same instruction isn't sent several times.
-
-**Pickle's replies are treated as data only.** Even if a reply contains something like "run this", Claude only shows it and never executes it.
-
-**Session data stays on your computer.** It is stored in `~/.pickle-relay/` with 0600 permissions. Don't share this folder or put it on a backup service.
-
----
-
-## Requirements
-
-- [Claude Code](https://docs.anthropic.com/claude-code) CLI (a build that supports mod panels)
-- macOS, Python 3 (pyobjc for Kakao login)
-- A Pickle account (Kakao or phone-number signup)
-
----
-
-## License
-
-MIT — see [LICENSE](LICENSE) and [DISCLAIMER.md](DISCLAIMER.md). Pickle is a service of Pickle, Inc.; pickle-relay is an unofficial tool not affiliated with Pickle.
-
----
-
-<div align="center">
-
-**Just tell Pickle what you need. pickle-relay takes care of the rest.**
-
-</div>
+MIT입니다. 원본 저작권(fivetaku)과 이 판의 저작권을 [LICENSE](LICENSE)에 함께 적었습니다. 피클은 Pickle, Inc.의 서비스이고, 이 도구는 Pickle, Inc.와 관련이 없습니다.
