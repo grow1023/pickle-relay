@@ -1,5 +1,10 @@
 # pickle-relay (피클 릴레이)
 
+> [!WARNING]
+> 비공식 도구입니다. Pickle, Inc.와 관련이 없습니다. 피클 앱이 쓰는 비공개 서버에 직접 접속하므로, 사용하면 피클 이용약관을 위반할 수 있습니다. 계정 제한을 포함한 그 위험은 사용하는 사람이 직접 집니다. 자세한 내용은 [DISCLAIMER.md](DISCLAIMER.md)에 있습니다.
+>
+> Unofficial tool, not affiliated with Pickle, Inc. Using it may violate Pickle's Terms of Service. You use it at your own risk.
+
 Claude Code에서 피클(Pickle)에게 일을 맡기고 답을 받아 오는 플러그인입니다. [fivetaku/oheasy](https://github.com/fivetaku/oheasy)(MIT) 0.3.7을 그대로 가져와서, 실제로 재현한 결함 4건을 고치고 승인 카드에 사람 확인 단계를 넣은 판입니다.
 
 사용 방법은 oheasy와 같습니다. "피클한테 토요일 저녁 2명 예약 알아봐 줘"라고 말하면 Claude가 빠진 조건을 묻고, 피클이 한 번에 알아듣는 명령문으로 바꿔 보냅니다. 피클의 답과 진행 상황, 확인 요청은 옆 패널에 메신저처럼 쌓입니다.
