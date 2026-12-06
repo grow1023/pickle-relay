@@ -211,6 +211,41 @@ class Relay(unittest.TestCase):
         rc, out, err = run_cli(self.home, self.url, "answer", "승인")
         self.assertEqual(json.loads(out)["error"], "needs_human", out)
 
+    def test_a_person_at_a_terminal_can_approve(self):
+        import pty, re, select
+        P, C = load(self.home, self.url)
+        C.send("[pickle-relay] 예약해 줘", "claude")
+        self.fake.push(role="agent_request", state="pending", request={"kind": "card", "question": "결제할까?"})
+        code = ("import sys, urllib.request\nsys.path.insert(0, sys.argv[1])\nimport pickle_api as P\nP.BASE = sys.argv[2]\n"
+                "import importlib.machinery, importlib.util\n"
+                "l = importlib.machinery.SourceFileLoader('relay_cli', sys.argv[1] + '/pickle-relay')\n"
+                "s = importlib.util.spec_from_loader('relay_cli', l)\nm = importlib.util.module_from_spec(s)\nl.exec_module(m)\n"
+                "m.run(sys.argv[3:])\n")
+        env = dict(os.environ, HOME=self.home)
+        for typed, expect_sent in ((b"0000x", False), (None, True)):
+            pid, fd = pty.fork()
+            if pid == 0:
+                os.execve(sys.executable, [sys.executable, "-I", "-c", code, BIN, self.url, "answer", "승인"], env)
+            buf, end = b"", time.time() + 20
+            while time.time() < end and not re.search(rb"(\d{4}) ", buf):
+                if select.select([fd], [], [], 0.2)[0]:
+                    buf += os.read(fd, 4096)
+            m = re.search(rb"(\d{4}) ", buf)
+            self.assertTrue(m, buf)
+            os.write(fd, (typed or m.group(1)) + b"\n")
+            while time.time() < end:
+                if select.select([fd], [], [], 0.2)[0]:
+                    try:
+                        chunk = os.read(fd, 4096)
+                    except OSError:
+                        break
+                    if not chunk:
+                        break
+                    buf += chunk
+            os.waitpid(pid, 0)
+            os.close(fd)
+            self.assertEqual("승인" in self.fake.posts, expect_sent, buf)
+
     def test_an_unknown_command_prints_one_json_line(self):
         load(self.home, self.url)
         rc, out, err = run_cli(self.home, self.url, "nonsense")

@@ -76,17 +76,31 @@ def human_confirms(card):
     """An approval card needs the person, not the agent. Ask on the controlling terminal with a fresh code.
 
     An agent shell has no controlling terminal, so it cannot pass. A pipe on stdin cannot pass either.
+    Limit: a program that makes its own pseudo-terminal can pass. This stops a relay, not an attacker.
     """
     import secrets
+    import termios
     try:
-        tty = open("/dev/tty", "r+")
+        fd = os.open("/dev/tty", os.O_RDWR)
     except OSError:
         return False
-    with tty:
+    try:
+        try:
+            termios.tcflush(fd, termios.TCIFLUSH)  # keys typed before the question do not count
+        except termios.error:
+            pass
         code = "%04d" % secrets.randbelow(10000)
-        tty.write("\n[pickle-relay] 피클이 승인을 기다립니다:\n  %s\n승인하려면 %s 을(를) 입력하세요: " % (card.get("text", ""), code))
-        tty.flush()
-        return tty.readline().strip() == code
+        text = C.clean(card.get("text", "")).replace("\x1b", "")  # card text comes from the server
+        os.write(fd, ("\n[pickle-relay] 피클이 승인을 기다립니다:\n  %s\n승인하려면 %s 을(를) 입력하세요: " % (text, code)).encode())
+        buf = b""
+        while not buf.endswith(b"\n"):
+            chunk = os.read(fd, 256)
+            if not chunk:
+                break
+            buf += chunk
+        return buf.decode("utf-8", "replace").strip() == code
+    finally:
+        os.close(fd)
 
 
 def gate(source):
