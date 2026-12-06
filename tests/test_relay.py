@@ -199,6 +199,23 @@ class Relay(unittest.TestCase):
         rc, out, err = run_cli(self.home, self.url, "send", "승인", "--from", "pane")
         self.assertTrue(json.loads(out)["sent"], out)
         self.assertIn("승인", self.fake.posts)
+        # Once the server reports the card answered, the agent may send again.
+        self.fake.card_states.append({"seq": self.fake.msgs[1]["seq"], "state": "answered"})
+        rc, out, err = run_cli(self.home, self.url, "send", "다음 일")
+        self.assertTrue(json.loads(out)["sent"], out)
+
+    def test_an_approval_card_that_arrived_after_the_last_poll_still_blocks(self):
+        P, C = load(self.home, self.url)
+        C.send("[pickle-relay] 예약해 줘", "claude")
+        self.fake.push(role="agent_request", state="pending", request={"kind": "card", "question": "결제할까?"})
+        rc, out, err = run_cli(self.home, self.url, "answer", "승인")
+        self.assertEqual(json.loads(out)["error"], "needs_human", out)
+
+    def test_an_unknown_command_prints_one_json_line(self):
+        load(self.home, self.url)
+        rc, out, err = run_cli(self.home, self.url, "nonsense")
+        self.assertEqual(len(out.strip().splitlines()), 1, out)
+        self.assertIn("error", json.loads(out))
 
     def test_a_choice_card_is_answered_by_the_agent(self):
         P, C = load(self.home, self.url)

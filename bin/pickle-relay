@@ -19,6 +19,7 @@ import contextlib
 import json
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import relay_core as C  # noqa: E402
@@ -90,7 +91,17 @@ def human_confirms(card):
 
 def gate(source):
     """Refuse to relay text from the agent while an approval card is open, unless the person confirms."""
-    pending = [e for e in C.open_cards() if e.get("card_kind") in APPROVAL]
+    try:
+        C.poll()  # a card that arrived after the last poll must count
+    except Exception:  # noqa: BLE001 - offline: judge from the ledger we have
+        pass
+    now = time.time()
+
+    def recent(e):  # ponytail: a card the server never closes stops blocking after a day
+        at = e.get("at")
+        return not isinstance(at, (int, float)) or now - (at / 1000 if at > 1e12 else at) < 86400
+
+    pending = [e for e in C.open_cards() if e.get("card_kind") in APPROVAL and recent(e)]
     if not pending or source == "pane" or human_confirms(pending[-1]):
         return None
     return {"error": "needs_human", "card": pending[-1].get("text"),
@@ -156,7 +167,10 @@ def main(a):
     if cmd == "ack-late":
         C.ack_late()
         return out({"acked": True})
-    print(__doc__)
+    if cmd in ("help", "-h", "--help"):
+        print(__doc__, file=sys.stderr)
+        return out({"help": True})
+    return out({"error": "unknown command", "command": cmd, "next": "pickle-relay help"})
 
 
 def run(a):

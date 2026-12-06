@@ -25,9 +25,10 @@ python3 -I tests/test_relay.py
 ## 설치
 
 ```
-/plugin marketplace add grow1023/pickle-relay
-/plugin install pickle-relay
+/plugin install pickle-relay --marketplace grow1023/pickle-relay
 ```
+
+Claude Code 2.1.275보다 오래된 판에서는 `/plugin marketplace add grow1023/pickle-relay` 다음에 `/plugin install pickle-relay`를 실행합니다. 이 주소는 저장소를 GitHub에 올린 뒤에 동작합니다.
 
 설치한 뒤 Claude Code를 다시 시작하고 `/pickle-relay login`을 실행합니다. 카카오 계정이면 브라우저에서 로그인만 누르면 됩니다.
 
