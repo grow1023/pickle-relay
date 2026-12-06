@@ -132,7 +132,9 @@ def _poll():
     c = read_json(CURSOR, {})
     if "seq" not in c:
         st, d = P.call("GET", f"/api/rooms/{rid}/history/delta?after_seq=0&limit=1", auth=jwt())
-        c["seq"] = d.get("head_seq") or 0
+        if st != 200 or "head_seq" not in d:  # a cursor of 0 would pull the whole chat into the ledger
+            return {"error": f"delta {st}", "detail": str(d)[:200]}
+        c["seq"] = d["head_seq"]
         write_json(CURSOR, c)
     st, d = P.call("GET", f"/api/rooms/{rid}/history/delta?after_seq={c['seq']}", auth=jwt())
     if st != 200:

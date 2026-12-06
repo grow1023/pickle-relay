@@ -41,7 +41,11 @@ def logged_in():
 
 
 def status():
-    ok = logged_in()
+    try:
+        ok = logged_in()
+    except ConnectionError as e:
+        return out({"logged_in": None, "error": "network", "detail": str(e)[:200],
+                    "next": "네트워크 연결을 확인한 뒤 다시 실행하세요. 다시 로그인할 필요는 없습니다."})
     entries = C.ledger()
     cur = C.read_json(C.CURSOR, {})
     open_cards = C.open_cards()
@@ -72,7 +76,7 @@ def flag(args, name, default=None):
 APPROVAL = {"card"}  # payment, outgoing mail, phone call, account change (SKILL.md section 4)
 
 
-def human_confirms(card):
+def human_confirms(card, outgoing):
     """An approval card needs the person, not the agent. Ask on the controlling terminal with a fresh code.
 
     An agent shell has no controlling terminal, so it cannot pass. A pipe on stdin cannot pass either.
@@ -90,8 +94,10 @@ def human_confirms(card):
         except termios.error:
             pass
         code = "%04d" % secrets.randbelow(10000)
-        text = C.clean(card.get("text", "")).replace("\x1b", "")  # card text comes from the server
-        os.write(fd, ("\n[pickle-relay] 피클이 승인을 기다립니다:\n  %s\n승인하려면 %s 을(를) 입력하세요: " % (text, code)).encode())
+        def plain(s):  # server and agent text must not move the cursor or overwrite a line
+            return "".join(ch for ch in C.clean(s or "") if ch == "\n" or not (ord(ch) < 32 or 127 <= ord(ch) < 160))
+        os.write(fd, ("\n[pickle-relay] 피클이 승인을 기다립니다:\n  %s\n보낼 답: %s\n이 답을 보내려면 %s 을(를) 입력하세요: "
+                      % (plain(card.get("text")), plain(outgoing), code)).encode())
         buf = b""
         while not buf.endswith(b"\n"):
             chunk = os.read(fd, 256)
@@ -103,7 +109,7 @@ def human_confirms(card):
         os.close(fd)
 
 
-def gate(source):
+def gate(source, outgoing):
     """Refuse to relay text from the agent while an approval card is open, unless the person confirms."""
     try:
         C.poll()  # a card that arrived after the last poll must count
@@ -116,7 +122,7 @@ def gate(source):
         return not isinstance(at, (int, float)) or now - (at / 1000 if at > 1e12 else at) < 86400
 
     pending = [e for e in C.open_cards() if e.get("card_kind") in APPROVAL and recent(e)]
-    if not pending or source == "pane" or human_confirms(pending[-1]):
+    if not pending or source == "pane" or human_confirms(pending[-1], outgoing):
         return None
     return {"error": "needs_human", "card": pending[-1].get("text"),
             "next": "피클 앱에서 승인하거나, 사용자가 터미널에서 직접 pickle-relay answer 를 실행해야 합니다."}
@@ -160,7 +166,7 @@ def main(a):
         text = " ".join(rest).strip()
         if not text:
             return out({"error": "보낼 내용이 없습니다"})
-        blocked = gate(src)
+        blocked = gate(src, text)
         if blocked:
             return out(blocked)
         r = C.send(text, src)
@@ -172,7 +178,7 @@ def main(a):
     if cmd == "answer":
         if not rest:
             return out({"error": "번호나 답할 텍스트가 필요합니다"})
-        return out(gate("claude") or C.send(" ".join(rest), "claude"))
+        return out(gate("claude", " ".join(rest)) or C.send(" ".join(rest), "claude"))
     if cmd == "poll":
         r = C.poll()
         return out(C.snapshot(r))

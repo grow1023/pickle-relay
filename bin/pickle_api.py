@@ -115,6 +115,8 @@ def jwt():
         return s["jwt"]
     st, d = call("POST", "/api/login-sessions/refresh", {"login_session_token": s["token"]},
                  extra={"X-Pickle-Login-Session-Rotation": "1"})
+    if st == 0:  # offline is not logged out: do not send the person through a new login
+        raise ConnectionError(d.get("detail", "network"))
     if st != 200:
         sys.exit(f"refresh 실패 {st} {d}")
     s["jwt"] = d["login_session_jwt"]

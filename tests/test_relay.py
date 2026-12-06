@@ -261,6 +261,20 @@ class Relay(unittest.TestCase):
         rc, out, err = run_cli(self.home, self.url, "answer", "1")
         self.assertTrue(json.loads(out)["sent"], out)
 
+    def test_a_failed_first_delta_does_not_set_a_cursor_of_zero(self):
+        P, C = load(self.home, "http://127.0.0.1:1")
+        C.write_json(C.CURSOR, {"room": "room1"})
+        self.assertIn("error", C.poll())
+        self.assertNotIn("seq", C.read_json(C.CURSOR, {}))
+
+    def test_offline_status_is_not_logged_out(self):
+        P, C = load(self.home, "http://127.0.0.1:1")
+        P.save({"token": "t", "jwt": "j", "jwt_exp": 0})
+        rc, out, err = run_cli(self.home, "http://127.0.0.1:1", "status")
+        o = json.loads(out)
+        self.assertIsNone(o["logged_in"], o)
+        self.assertEqual(o["error"], "network")
+
     def test_d4_state_is_private_with_an_open_umask(self):
         old = os.umask(0o022)
         try:
