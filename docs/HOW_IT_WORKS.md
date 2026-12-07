@@ -2,7 +2,7 @@
 
 pickle-relay는 피클 앱이 쓰는 서버에 휴대폰 앱과 같은 방식으로 접속합니다. 피클에는 공개 API가 없기 때문입니다. 로그인은 카카오 계정(또는 문자 인증)으로 하고, 받은 세션 토큰은 이 컴퓨터의 `~/.pickle-relay/session.json`에 저장합니다. 명령은 피클 대화방에 일반 채팅 메시지로 보내고, 답은 대화방의 새 메시지를 3초마다 조회해서 받습니다. 피클 서버는 "일이 끝났다"는 신호를 따로 보내지 않으므로, 끝났는지는 pickle-relay가 메시지 내용과 조용한 시간으로 판정합니다.
 
-이 문서의 설명은 이 저장소의 코드(커밋 `95f8281` 기준)를 근거로 합니다. 코드가 아니라 [skills/pickle-relay/references/protocol.md](../skills/pickle-relay/references/protocol.md)에 적힌 관찰을 근거로 한 문장은 그렇다고 표시했습니다.
+이 문서의 설명은 이 저장소의 코드(커밋 `66d5278` 기준)를 근거로 합니다. 코드가 아니라 [skills/pickle-relay/references/protocol.md](../skills/pickle-relay/references/protocol.md)에 적힌 관찰을 근거로 한 문장은 그렇다고 표시했습니다.
 
 ## 목차
 
