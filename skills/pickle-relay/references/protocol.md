@@ -19,7 +19,7 @@
 - 보내기: `POST /api/rooms/{room}/messages {text, client_msg_id}` → `{status:"ok", seq:null}`. `seq`가 비어 오므로 보낸 명령과 답은 순서로 짝짓는다(보낸 뒤 들어온 메시지를 그 명령에 붙인다).
 - 받기: `GET /api/rooms/{room}/history/delta?after_seq=N` → `items[]`, `next_after`, `card_states[]`. 첫 실행은 `after_seq=0&limit=1`로 `head_seq`만 받아 커서로 삼는다(과거 대화를 가져오지 않음).
 - 역할: `user`(내가 보낸 글 — 피클이 되돌려 줌, `client_msg_id`는 돌려주지 않아 본문으로 에코를 거른다), `assistant`(본문이 `<bubble>`로 감싸 옴), `subagent`(작업 위임: 본문 없이 title/path), `agent_request`(카드: `request.kind` = choice/card/otp, `state`).
-- 카드 상태: `card_states[{seq,state,option_id}]` — answered/expired/superseded 등이면 끝난 카드.
+- 카드 상태: `card_states[{seq,id,state,option_id}]` — `id`가 카드의 `id`이고 `seq`는 답 메시지의 번호다(2026-12-07 관찰). answered/expired/superseded 등이면 끝난 카드. 앱 버튼으로 답하면 `id`가 `answer:`로 시작하는 `user` 메시지와 카드 상태가 함께 온다. 일반 메시지로 답한 카드에는 카드 상태가 오지 않고 pending으로 남는다(2026-12-07 관찰).
 - 카드 답: pickle-relay는 답을 일반 메시지(선택지 번호나 텍스트)로 보낸다(piratetalk 방식, 실사용됨). 앱 전용 경로 `POST /api/chat/requests/{id}/answer {action, in_call, option_id|item}`도 있지만 아직 쓰지 않는다.
 - 완료 판정: 마지막 명령 이후 답이 있고 15초간 새 메시지가 없으면 완료, 열린 카드가 있으면 `input_required`. 피클이 "정리해서 보내줄게"처럼 예고만 하고 멈추는 경우가 있어(실측) 한 번 더 기다리는 것이 안전하다.
 

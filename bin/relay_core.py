@@ -159,7 +159,7 @@ def _poll():
         append(new)
     cards = c.get("cards", {})
     for cs in d.get("card_states") or []:
-        cards[str(cs.get("seq"))] = cs.get("state")
+        cards[cs.get("id") or str(cs.get("seq"))] = cs.get("state")  # seq there is the answer message's, not the card's
     c["cards"] = cards
     if items:
         c["seq"] = d.get("next_after") or items[-1].get("seq") or c["seq"]
@@ -168,10 +168,20 @@ def _poll():
 
 
 def with_states(entries):
-    """The ledger keeps the card state seen on arrival. The server reports later states in card_states."""
+    """The ledger keeps the card state seen on arrival. The server reports later states in card_states, by card id.
+
+    A card answered with an ordinary chat message gets no card state and stays pending on the server,
+    so a message sent after the card closes it here.
+    """
     cards = read_json(CURSOR, {}).get("cards", {})
-    return [dict(e, state=cards[str(e.get("seq"))]) if e.get("kind") == "card" and str(e.get("seq")) in cards else e
-            for e in entries]
+    last_sent = max((i for i, e in enumerate(entries) if e.get("kind") == "sent" and e.get("ok", True)), default=-1)
+    out = []
+    for i, e in enumerate(entries):
+        if e.get("kind") == "card":
+            state = cards.get(e.get("id")) or cards.get(str(e.get("seq"))) or e.get("state")
+            e = dict(e, state="answered" if i < last_sent and state in (None, "pending") else state)
+        out.append(e)
+    return out
 
 
 def is_open(e):
@@ -199,7 +209,14 @@ def send(text, source):
     return {"sent": st == 200, "status": st, "client_msg_id": cid}
 
 
-ANNOUNCE = re.compile(r"(할게|줄게|올게|볼게|드릴게|할게요|줄게요|올게요|볼게요|드릴게요|하겠습니다|드리겠습니다)\s*[!.~]*\s*$")
+def announces(text):
+    """'정리해 올게', '만들어 둘게요', '확인해 보겠습니다'처럼 할 일을 예고하고 끝나는 문장인가."""
+    t = re.sub(r"[\s!.~]+$", "", text or "")
+    if re.search(r"(하|드리|두|보|오|주)겠습니다$", t):
+        return True
+    t = t[:-1] if t.endswith("요") else t
+    c = ord(t[-2]) - 0xAC00 if len(t) >= 2 and t.endswith("게") else -1
+    return 0 <= c < 11172 and c % 28 == 8  # 받침 ㄹ + 게 = 약속하는 말 '-ㄹ게'. ponytail: '길게' 같은 부사도 걸린다
 
 
 def still_working(got):
@@ -211,7 +228,7 @@ def still_working(got):
     if last_prog >= 0 and not after:
         return True
     replies = [e for e in got if e.get("kind") == "reply"]
-    return bool(replies) and all(len(e.get("text", "")) < 120 and ANNOUNCE.search(e.get("text", "")) for e in replies)
+    return bool(replies) and all(len(e.get("text", "")) < 120 and announces(e.get("text", "")) for e in replies)
 
 
 WAITING = os.path.join(HOME, "waiting.json")      # Claude 쪽 ask/wait가 기다리는 중이라는 표식

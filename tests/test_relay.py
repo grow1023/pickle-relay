@@ -33,6 +33,7 @@ class Fake:
             self.seq += 1
             m["seq"] = self.seq
             m.setdefault("at", time.time())
+            m.setdefault("id", "ask:test:%d" % self.seq)
             self.msgs.append(m)
 
 
@@ -158,9 +159,10 @@ class Relay(unittest.TestCase):
                                            "options": [{"label": "1. 18시"}, {"label": "2. 19시"}]})]
         C.send("[pickle-relay] 토요일 저녁 예약해 줘. 확정 전에 물어봐.", "claude")
         self.assertEqual(C.wait(8, quiet=1)["status"], "input_required")
-        card_seq = self.fake.msgs[-1]["seq"]
-        # The user answers the card in the phone app.
-        self.fake.card_states.append({"seq": card_seq, "state": "answered", "option_id": "2"})
+        card = self.fake.msgs[-1]
+        # The user answers the card in the phone app. Observed 2026-12-07: a card state names the card by id,
+        # and its seq is the seq of the answer message, not of the card.
+        self.fake.card_states.append({"seq": card["seq"] + 1, "id": card["id"], "state": "answered", "option_id": "2"})
         self.fake.push(role="assistant", text="<bubble>19시로 예약을 확정했어. 확인 번호는 A-1234야.</bubble>")
         w = C.wait(8, quiet=1)
         self.assertEqual(w["status"], "completed", w)
@@ -199,8 +201,7 @@ class Relay(unittest.TestCase):
         rc, out, err = run_cli(self.home, self.url, "send", "승인", "--from", "pane")
         self.assertTrue(json.loads(out)["sent"], out)
         self.assertIn("승인", self.fake.posts)
-        # Once the server reports the card answered, the agent may send again.
-        self.fake.card_states.append({"seq": self.fake.msgs[1]["seq"], "state": "answered"})
+        # The person answered in chat, so the agent may send again.
         rc, out, err = run_cli(self.home, self.url, "send", "다음 일")
         self.assertTrue(json.loads(out)["sent"], out)
 
@@ -258,8 +259,20 @@ class Relay(unittest.TestCase):
                                   request={"kind": "choice", "question": "몇 시?", "options": [{"label": "1. 18시"}]})]
         C.send("[pickle-relay] 예약해 줘", "claude")
         C.wait(8, quiet=1)
+        C.append([{"kind": "sent", "role": "user", "text": "1", "seq": None, "ok": False}])
+        self.assertEqual(len(C.open_cards()), 1, "a failed send does not answer the card")
         rc, out, err = run_cli(self.home, self.url, "answer", "1")
         self.assertTrue(json.loads(out)["sent"], out)
+        # Observed 2026-12-07: the server keeps a card answered in chat at pending and sends no card state.
+        rc, out, err = run_cli(self.home, self.url, "status")
+        self.assertEqual(json.loads(out)["open_cards"], 0, out)
+
+    def test_an_announcement_is_still_working(self):
+        P, C = load(self.home, self.url)
+        for t in ("표로 만들어 둘게요.", "바로 전해 둘게요!", "정리해 올게", "확인해 보겠습니다.", "알려 드릴게요 ~"):
+            self.assertTrue(C.still_working([{"kind": "reply", "text": t}]), t)
+        for t in ("19시에 자리가 있어요.", "어느 쪽으로 정리해 둘까요?", "알겠습니다.", "모르겠습니다."):
+            self.assertFalse(C.still_working([{"kind": "reply", "text": t}]), t)
 
     def test_a_failed_first_delta_does_not_set_a_cursor_of_zero(self):
         P, C = load(self.home, "http://127.0.0.1:1")

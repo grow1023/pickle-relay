@@ -1,6 +1,6 @@
 {
   "name": "pickle-relay",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Use your Pickle AI assistant from Claude Code. A fork of fivetaku/oheasy with fixed wait and card state, JSON-only output, private state files, and a human gate on approval cards.",
   "author": {
     "name": "grow1023",
